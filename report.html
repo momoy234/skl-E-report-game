@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Laporkan - GameGuardian</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body{background: linear-gradient(135deg,#0f0f1b,#16213e);color:#e9ecef;min-height:100vh;font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;padding:40px 16px}
+        .report-card{max-width:900px;margin:0 auto;background:rgba(26,26,46,0.85);border:1px solid #2b2b3b;padding:24px;border-radius:12px}
+        .form-control:focus{border-color:#6f42c1;box-shadow:0 0 0 .15rem rgba(111,66,193,.12)}
+        .btn-primary-hero{background:linear-gradient(135deg,#6f42c1,#8b5ceb);border:none}
+        .muted{color:rgba(255,255,255,.75)}
+        .report-list .card{background:rgba(0,0,0,0.25);border-color:#343a46}
+    </style>
+</head>
+<body>
+    <div class="report-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2><i class="fas fa-flag me-2"></i>Laporkan Sekarang</h2>
+            <a href="index.html" class="btn btn-sm btn-outline-light">Kembali</a>
+        </div>
+
+        <form id="reportForm" novalidate>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nama Pelapor (opsional)</label>
+                    <input type="text" id="reporter" class="form-control" placeholder="Nama Anda">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Game</label>
+                    <select id="game" class="form-select" required>
+                        <option value="">Pilih game...</option>
+                        <option>BattleFront</option>
+                        <option>CyberRealm</option>
+                        <option>MagicQuest</option>
+                        <option>Lainnya</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Jenis Laporan</label>
+                    <select id="type" class="form-select" required>
+                        <option value="">Pilih jenis...</option>
+                        <option>Cheating / Exploit</option>
+                        <option>Bug / Glitch</option>
+                        <option>Perilaku Toxic</option>
+                        <option>Lainnya</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Deskripsi (jelaskan kronologi dan bukti)</label>
+                    <textarea id="description" class="form-control" rows="5" required placeholder="Tuliskan detail kejadian..."></textarea>
+                    <div id="descError" class="text-danger mt-1" style="display:none">Deskripsi minimal 10 karakter.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Waktu Kejadian (opsional)</label>
+                    <input type="datetime-local" id="when" class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Bukti (link)</label>
+                    <input type="url" id="evidence" class="form-control" placeholder="https://...">
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary-hero">Kirim Laporan</button>
+                <button type="button" id="clearStorage" class="btn btn-outline-light">Hapus Semua Laporan (dev)</button>
+            </div>
+        </form>
+
+        <hr class="mt-4 mb-3">
+
+        <h5 class="mb-3">Daftar Laporan Terkirim</h5>
+        <div id="reports" class="report-list"></div>
+    </div>
+
+<script>
+(function(){
+    const form = document.getElementById('reportForm');
+    const reporter = document.getElementById('reporter');
+    const game = document.getElementById('game');
+    const type = document.getElementById('type');
+    const description = document.getElementById('description');
+    const when = document.getElementById('when');
+    const evidence = document.getElementById('evidence');
+    const reportsEl = document.getElementById('reports');
+    const descError = document.getElementById('descError');
+    const clearBtn = document.getElementById('clearStorage');
+
+    function loadReports(){
+        const raw = localStorage.getItem('gameguardian_reports');
+        return raw ? JSON.parse(raw) : [];
+    }
+
+    function saveReports(list){
+        localStorage.setItem('gameguardian_reports', JSON.stringify(list));
+    }
+
+    function renderReports(){
+        const list = loadReports();
+        if(!list.length){
+            reportsEl.innerHTML = '<p class="muted">Belum ada laporan. Kirim laporan pertama Anda!</p>';
+            return;
+        }
+        reportsEl.innerHTML = list.map(r => {
+            return `
+            <div class="card mb-2 p-2">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between">
+                        <div><strong>${escapeHtml(r.game)}</strong> · <span class="muted">${escapeHtml(r.type)}</span></div>
+                        <small class="muted">${new Date(r.timestamp).toLocaleString()}</small>
+                    </div>
+                    <p class="mt-2 mb-1">${escapeHtml(r.description)}</p>
+                    <div class="muted small">Pelapor: ${escapeHtml(r.reporter || 'Anonim')}${r.when ? ' · Waktu kejadian: ' + escapeHtml(r.when) : ''}${r.evidence ? ' · Bukti: <a href="'+escapeAttr(r.evidence)+'" target="_blank">lihat</a>' : ''}</div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function escapeHtml(s){
+        if(!s) return '';
+        return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;');
+    }
+    function escapeAttr(s){ return encodeURI(s); }
+
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        descError.style.display = 'none';
+        if(!description.value || description.value.trim().length < 10){
+            descError.style.display = 'block';
+            return;
+        }
+        if(!game.value || !type.value){
+            alert('Isi game dan jenis laporan.');
+            return;
+        }
+        const list = loadReports();
+        const item = {
+            id: Date.now(),
+            reporter: reporter.value.trim(),
+            game: game.value,
+            type: type.value,
+            description: description.value.trim(),
+            when: when.value || null,
+            evidence: evidence.value.trim() || null,
+            timestamp: Date.now()
+        };
+        list.unshift(item);
+        saveReports(list);
+        renderReports();
+        form.reset();
+        alert('Laporan berhasil dikirim. Terima kasih!');
+    });
+
+    clearBtn.addEventListener('click', function(){
+        if(confirm('Hapus semua laporan dari localStorage?')){
+            localStorage.removeItem('gameguardian_reports');
+            renderReports();
+        }
+    });
+
+    // initial render
+    renderReports();
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
